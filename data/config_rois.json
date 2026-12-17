@@ -1,0 +1,26 @@
+{
+    "rlr_occasions.mp4": {
+        "start_time_s": 4.0,
+        "fps": 30.0,
+        "stop_line": {
+            "A": [
+                93,
+                397
+            ],
+            "B": [
+                1186,
+                467
+            ]
+        },
+        "traffic_light_roi": {
+            "x1": 887,
+            "y1": 42,
+            "x2": 921,
+            "y2": 97
+        },
+        "video_size": [
+            1280,
+            720
+        ]
+    }
+}

@@ -1,0 +1,6 @@
+__pycache__/
+*.py[cod]
+*.pt
+.vscode/
+.env
+data/raw/*.mp4

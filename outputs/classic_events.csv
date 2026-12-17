@@ -1,0 +1,12 @@
+video,method,track_id,timestamp_s,light_state,point,evidence
+rlr_occasions.mp4,classic,13,5.43,RED,"[802, 441]",outputs\clips\rlr_occasions_classic_id13_5.4s.jpg
+rlr_occasions.mp4,classic,9,5.5,RED,"[771, 432]",outputs\clips\rlr_occasions_classic_id9_5.5s.jpg
+rlr_occasions.mp4,classic,49,13.0,RED,"[162, 408]",outputs\clips\rlr_occasions_classic_id49_13.0s.jpg
+rlr_occasions.mp4,classic,52,13.67,RED,"[1207, 468]",outputs\clips\rlr_occasions_classic_id52_13.7s.jpg
+rlr_occasions.mp4,classic,60,16.77,RED,"[529, 391]",outputs\clips\rlr_occasions_classic_id60_16.8s.jpg
+rlr_occasions.mp4,classic,82,16.93,RED,"[605, 416]",outputs\clips\rlr_occasions_classic_id82_16.9s.jpg
+rlr_occasions.mp4,classic,84,18.93,RED,"[1208, 464]",outputs\clips\rlr_occasions_classic_id84_18.9s.jpg
+rlr_occasions.mp4,classic,78,20.47,RED,"[884, 443]",outputs\clips\rlr_occasions_classic_id78_20.5s.jpg
+rlr_occasions.mp4,classic,96,23.6,RED,"[1142, 455]",outputs\clips\rlr_occasions_classic_id96_23.6s.jpg
+rlr_occasions.mp4,classic,111,27.5,RED,"[73, 398]",outputs\clips\rlr_occasions_classic_id111_27.5s.jpg
+rlr_occasions.mp4,classic,113,27.87,RED,"[531, 425]",outputs\clips\rlr_occasions_classic_id113_27.9s.jpg

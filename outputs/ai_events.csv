@@ -1,0 +1,3 @@
+video,method,track_id,timestamp_s,light_state,point,evidence
+rlr_occasions.mp4,ai_yolo_bytetrack,1,5.43,RED,"[798, 439]",outputs\clips\rlr_occasions_ai_yolo_bytetrack_id1_5.4s.jpg
+rlr_occasions.mp4,ai_yolo_bytetrack,89,23.53,RED,"[697, 435]",outputs\clips\rlr_occasions_ai_yolo_bytetrack_id89_23.5s.jpg

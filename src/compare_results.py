@@ -16,10 +16,14 @@ from reportlab.platypus import (
 )
 
 # === Données issues de compare_results.py ===
-GROUND_TRUTH = [5.43, 23.53]
+import json
+from pathlib import Path
+GROUND_TRUTH = sorted(round(n / 30, 3) for n, _ in json.loads(
+    Path("outputs/annotations_var.json").read_text(encoding="utf-8-sig")
+) if 120 <= n <= 870)
 TOLERANCE_S = 1.5
-FPS_CLASSIC = 27.90
-FPS_AI = 15.00
+FPS_CLASSIC = 20.00
+FPS_AI = 6.57
 
 CLASSIC_CSV = os.path.join("outputs", "classic_events.csv")
 AI_CSV = os.path.join("outputs", "ai_events.csv")
@@ -207,7 +211,7 @@ def build_pdf(c_res: dict, a_res: dict):
             f"le meme detecteur de feu tricolore (<b>traffic_light.py</b>) et le meme moteur de decision "
             f"(<b>judge_engine.py</b>).<br/>"
             f"<b>Video testee :</b> rlr_occasions.mp4 (751 frames) &nbsp;|&nbsp; "
-            f"<b>Ground Truth :</b> {GROUND_TRUTH} s &nbsp;|&nbsp; "
+            f"<b>References apres consultation des alertes :</b> {GROUND_TRUTH} s &nbsp;|&nbsp; "
             f"<b>Tolerance :</b> +/- {TOLERANCE_S} s",
             body_style,
         )
@@ -218,7 +222,7 @@ def build_pdf(c_res: dict, a_res: dict):
     story.append(Paragraph("2. Tableau comparatif des performances", h2_style))
     table_data = [
         ["Metrique", "MOG2 (Classique)", "YOLOv8n + ByteTrack (IA)", "Avantage"],
-        ["FPS moyen (CPU)", f"{FPS_CLASSIC:.2f}", f"{FPS_AI:.2f}", "MOG2 (+86% plus rapide)"],
+        ["FPS moyen (CPU)", f"{FPS_CLASSIC:.2f}", f"{FPS_AI:.2f}", "MOG2 (x3.04)"],
         ["Detections totales", str(c_res["total"]), str(a_res["total"]), "IA (ciblee)"],
         ["True Positives (TP)", str(c_res["tp"]), str(a_res["tp"]), "Egalite"],
         ["False Positives (FP)", str(c_res["fp"]), str(a_res["fp"]), "IA (0 fausse alerte)"],

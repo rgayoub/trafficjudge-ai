@@ -1,0 +1,12 @@
+opencv-python
+numpy
+pandas
+matplotlib
+reportlab
+streamlit
+ultralytics
+torch
+torchvision
+lap
+imageio-ffmpeg
+plotly

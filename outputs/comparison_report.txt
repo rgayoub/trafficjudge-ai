@@ -1,20 +1,13 @@
-====================================================================
-RAPPORT COMPARATIF : CLASSIQUE (MOG2) vs IA (YOLOv8n + ByteTrack)
-====================================================================
-Ground Truth (timestamps en s) : [5.43, 23.53]
-Tolerance de matching           : +/- 1.5s
---------------------------------------------------------------------
-Metrique                 | MOG2 (Classique)   | YOLO + ByteTrack  
---------------------------------------------------------------------
-FPS moyen                | 27.90              | 15.00             
-Detections totales       | 11                 | 2                 
-True Positives (TP)      | 2                  | 2                 
-False Positives (FP)     | 9                  | 0                 
-False Negatives (FN)     | 0                  | 0                 
-Precision                | 18.18%             | 100.00%           
-Recall                   | 100.00%            | 100.00%           
-F1-Score                 | 30.77%             | 100.00%           
---------------------------------------------------------------------
-Timestamps MOG2 : [5.43, 5.5, 13.0, 13.67, 16.77, 16.93, 18.93, 20.47, 23.6, 27.5, 27.87]
-Timestamps IA   : [5.43, 23.53]
-====================================================================
+Évaluation exploratoire sur 751 images de 4 à 29 s à 30 images/s.
+Les annotations locales (images 163 et 706, soit 5,433 et 23,533 s) ont été
+revues après consultation des alertes. La comparaison temporelle un à un
+avec une tolérance de ±1,5 s ne garantit pas l’identité du véhicule.
+Une validation indépendante sur plusieurs scènes reste nécessaire.
+
+| Méthode | Temps CPU | FPS | Alertes | TP | FP | FN | Précision | Rappel | F1 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| MOG2 | 37,55 s | 20,00 | 11 | 2 | 9 | 0 | 18,18 % | 100 % | 30,77 % |
+| YOLOv8n + ByteTrack | 114,30 s | 6,57 | 2 | 2 | 0 | 0 | 100 % | 100 % | 100 % |
+
+MOG2 traite environ 3,04 fois plus d’images par seconde sur cet essai.
+Les deux méthodes retrouvent les deux passages. MOG2 produit neuf alertes supplémentaires.

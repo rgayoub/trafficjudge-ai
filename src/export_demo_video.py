@@ -2,7 +2,9 @@ from collections import defaultdict, deque
 import json
 import os
 import cv2
-from ultralytics import YOLO
+from math import dist
+from traffic_light import TemporalTrafficLightDetector
+from judge_engine import signed_side
 
 VIDEO_IN = os.path.join("data", "raw", "rlr_occasions.mp4")
 CONFIG_PATH = os.path.join("data", "config_rois.json")
@@ -16,6 +18,7 @@ TRAIL_LENGTH = 30  # Nombre de points conservés pour la trace jaune
 def load_rois():
     with open(CONFIG_PATH, "r", encoding="utf-8") as f:
         cfg = json.load(f)
+    cfg = cfg.get(os.path.basename(VIDEO_IN), cfg)
 
     stop = cfg.get("stop_line", {})
     pt_a = tuple(map(int, stop["A"])) if "A" in stop else (93, 397)
@@ -27,12 +30,52 @@ def load_rois():
         if all(k in tl for k in ("x1", "y1", "x2", "y2"))
         else (887, 42, 921, 97)
     )
-    return pt_a, pt_b, tl_coords
+    return pt_a, pt_b, tl_coords, float(cfg.get("start_time_s", 4))
+
+
+BLACK, WHITE = (0, 0, 0), (255, 255, 255)
+GREEN, YELLOW, RED = (0, 230, 0), (0, 255, 255), (0, 0, 230)
+COLORS = {"moving": (GREEN, BLACK), "stopped": (YELLOW, BLACK),
+          "VIOLATION": (RED, WHITE)}
+FONT = cv2.FONT_HERSHEY_SIMPLEX
+
+
+def draw_label_badge(frame, x, y, text, bg, fg):
+    width = frame.shape[1]
+    scale = min(0.55, (width - 14) / cv2.getTextSize(text, FONT, 1, 1)[0][0])
+    (tw, th), base = cv2.getTextSize(text, FONT, scale, 1)
+    bw, bh = tw + 12, th + base + 8
+    left = max(0, min(x, width - bw))
+    top = y - bh if y - bh >= 40 else max(40, y)
+    top = min(top, frame.shape[0] - bh)
+    cv2.rectangle(frame, (left, top), (left + bw - 1, top + bh - 1), bg, -1)
+    cv2.putText(frame, text, (left + 6, top + th + 4), FONT, scale, fg, 1, cv2.LINE_AA)
+
+
+def banner(frame, text):
+    scale = min(0.75, (frame.shape[1] - 28) / cv2.getTextSize(text, FONT, 1, 2)[0][0])
+    cv2.rectangle(frame, (0, 0), (frame.shape[1]-1, 39), (24, 22, 18), -1)
+    cv2.putText(frame, text, (12, 28), FONT, scale, WHITE, 2, cv2.LINE_AA)
+
+
+def vehicle_status(pts, a, b, light_state):
+    if len(pts) >= 2 and light_state == "RED":
+        p, q = pts[-2:]
+        # Même convention que JudgeEngine, limitée au segment A-B.
+        if (signed_side(p, a, b) != 0
+                and signed_side(p, a, b) * signed_side(q, a, b) <= 0
+                and signed_side(a, p, q) * signed_side(b, p, q) <= 0):
+            return "VIOLATION"
+    if len(pts) >= 5 and sum(map(dist, pts[-5:-1], pts[-4:])) < 4:
+        return "stopped"
+    return "moving"
 
 
 def main():
+    from ultralytics import YOLO
+
     os.makedirs("outputs", exist_ok=True)
-    pt_a, pt_b, tl_coords = load_rois()
+    pt_a, pt_b, tl_coords, start = load_rois()
 
     cap = cv2.VideoCapture(VIDEO_IN)
     if not cap.isOpened():
@@ -41,11 +84,18 @@ def main():
     fps = cap.get(cv2.CAP_PROP_FPS) or 30.0
     w = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
     h = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
+    cap.set(cv2.CAP_PROP_POS_MSEC, start * 1000)
     max_frames = int(fps * MAX_SECONDS)
 
     fourcc = cv2.VideoWriter_fourcc(*"mp4v")
     out_ai = cv2.VideoWriter(VIDEO_OUT_AI, fourcc, fps, (w, h))
     out_classic = cv2.VideoWriter(VIDEO_OUT_CLASSIC, fourcc, fps, (w, h))
+
+    if not out_ai.isOpened() or not out_classic.isOpened():
+        raise RuntimeError("Impossible de créer les fichiers MP4")
+    light = TemporalTrafficLightDetector(dict(zip(("x1","y1","x2","y2"), tl_coords)))
+    violated_ids = set()
+    last_seen = {}
 
     # Modèle IA + historique de trajectoire
     model = YOLO("yolov8n.pt")
@@ -69,23 +119,26 @@ def main():
         if not ret:
             break
         frame_idx += 1
-        t_sec = frame_idx / fps
+        t_sec = start + (frame_idx - 1) / fps
 
         if frame_idx % 50 == 0 or frame_idx == 1:
-            print(f"Frame {frame_idx}/{max_frames} ({t_sec:.1f}s / {MAX_SECONDS}s)...")
+            print(f"Frame {frame_idx}/{max_frames} (source {t_sec:.2f}s)...")
 
         # --- 1. Vidéo IA (YOLOv8n + ByteTrack + Trajectoire) ---
+        light_state, _, _ = light.update(frame)
+        light_color = {"RED": RED, "GREEN": GREEN, "YELLOW": YELLOW}.get(light_state, WHITE)
+        badges = []
         frame_ai = frame.copy()
         cv2.line(frame_ai, pt_a, pt_b, (0, 0, 255), 3)
         cv2.rectangle(
             frame_ai,
             (tl_coords[0], tl_coords[1]),
             (tl_coords[2], tl_coords[3]),
-            (0, 0, 255),
+            light_color,
             2,
         )
 
-        results = model.track(frame_ai, persist=True, classes=vehicle_classes, verbose=False)
+        results = model.track(frame, tracker="bytetrack.yaml", persist=True, conf=0.35, device="cpu", classes=vehicle_classes, verbose=False)
         if results and results[0].boxes is not None and results[0].boxes.id is not None:
             boxes = results[0].boxes.xyxy.cpu().numpy()
             ids = results[0].boxes.id.int().cpu().numpy()
@@ -93,34 +146,27 @@ def main():
                 x1, y1, x2, y2 = map(int, box)
                 cx, cy = (x1 + x2) // 2, y2
 
-                # Enregistrer la position pour la trace
+                if last_seen.get(tid) != frame_idx - 1:
+                    track_history[tid].clear()
+                last_seen[tid] = frame_idx
                 track_history[tid].append((cx, cy))
                 pts = list(track_history[tid])
                 for i in range(1, len(pts)):
                     cv2.line(frame_ai, pts[i - 1], pts[i], (0, 255, 255), 2)
 
-                # Boîte, point de contact et ID
-                cv2.rectangle(frame_ai, (x1, y1), (x2, y2), (16, 185, 129), 2)
-                cv2.circle(frame_ai, (cx, cy), 5, (0, 255, 255), -1)
-                cv2.putText(
-                    frame_ai,
-                    f"ID {tid}",
-                    (x1, max(20, y1 - 8)),
-                    cv2.FONT_HERSHEY_SIMPLEX,
-                    0.55,
-                    (16, 185, 129),
-                    2,
-                )
+                status = vehicle_status(pts, pt_a, pt_b, light_state)
+                if status == "VIOLATION":
+                    violated_ids.add(tid)
+                if tid in violated_ids:
+                    status = "VIOLATION"
+                bg, fg = COLORS[status]
+                cv2.rectangle(frame_ai, (x1, y1), (x2, y2), bg, 2)
+                cv2.circle(frame_ai, (cx, cy), 5, YELLOW, -1)
+                badges.append((x1, y1, f"ID {tid} | {status}", bg, fg))
 
-        cv2.putText(
-            frame_ai,
-            f"TrafficJudge AI | t={t_sec:.2f}s | YOLOv8n + ByteTrack",
-            (20, 35),
-            cv2.FONT_HERSHEY_SIMPLEX,
-            0.75,
-            (255, 255, 255),
-            2,
-        )
+        for badge in badges:
+            draw_label_badge(frame_ai, *badge)
+        banner(frame_ai, f"TrafficJudge AI | t={t_sec:.2f}s | YOLOv8n + ByteTrack")
         out_ai.write(frame_ai)
 
         # --- 2. Vidéo Classique (MOG2) ---
@@ -135,7 +181,7 @@ def main():
             frame_cl,
             (tl_coords[0], tl_coords[1]),
             (tl_coords[2], tl_coords[3]),
-            (0, 0, 255),
+            light_color,
             2,
         )
         contours, _ = cv2.findContours(fg_mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
@@ -147,20 +193,14 @@ def main():
             cv2.rectangle(frame_cl, (x, y), (x + bw, y + bh), (255, 165, 0), 2)
             cv2.circle(frame_cl, (cx, cy), 5, (0, 255, 255), -1)
 
-        cv2.putText(
-            frame_cl,
-            f"TrafficJudge Classic | t={t_sec:.2f}s | MOG2",
-            (20, 35),
-            cv2.FONT_HERSHEY_SIMPLEX,
-            0.75,
-            (255, 255, 255),
-            2,
-        )
+        banner(frame_cl, f"TrafficJudge Classic | t={t_sec:.2f}s | MOG2")
         out_classic.write(frame_cl)
 
     cap.release()
     out_ai.release()
     out_classic.release()
+    if frame_idx != max_frames:
+        raise RuntimeError(f"Vidéo incomplète : {frame_idx}/{max_frames}")
     print(f"Terminé ! Vidéo IA générée : {VIDEO_OUT_AI}")
     print(f"Terminé ! Vidéo Classique générée : {VIDEO_OUT_CLASSIC}")
 

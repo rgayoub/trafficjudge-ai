@@ -55,7 +55,7 @@ def generate_chart(out_path: str):
             )
 
     fps_labels = ["MOG2", "YOLO+BT"]
-    fps_vals = [27.90, 15.00]
+    fps_vals = [20.00, 6.57]
     bars_fps = ax2.bar(fps_labels, fps_vals, width=0.5, color=["#64748B", "#0F766E"])
     ax2.set_ylim(0, 35)
     ax2.set_title("Vitesse (FPS moyen CPU)", fontsize=11, fontweight="bold", pad=10, color="#0F172A")
@@ -216,8 +216,8 @@ def build_pdf():
         ("Etape 1 — Preparation de l'environnement", "Installation des librairies necessaires pour la vision classique, l'IA et le reporting PDF.", "pip install opencv-python numpy ultralytics matplotlib reportlab"),
         ("Etape 2 — Calibration des ROIs (config_rois.json)", "Definition des coordonnees exactes de la ligne d'arret AB et du boitier du feu tricolore pour la video 1280x720 (rlr_occasions.mp4).", "# Extrait de data/config_rois.json\n\"stop_line\": {\"A\": [93, 397], \"B\": [1186, 467]},\n\"traffic_light_roi\": {\"x1\": 887, \"y1\": 42, \"x2\": 921, \"y2\": 97}"),
         ("Etape 3 — Validation du module feu tricolore (traffic_light.py)", "Application du rognage interne (22% sur les cotes, 8% en haut/bas) pour exclure la bordure jaune du boitier et decoupage en 3 tiers (haut=RED, milieu=YELLOW, bas=GREEN) avec lissage temporel (fenetre de 5 frames).", "# Module importe par run_classic.py et run_ai.py\nfrom traffic_light import TemporalTrafficLightDetector"),
-        ("Etape 4 — Execution du pipeline classique (MOG2)", "Soustraction de fond, elimination des ombres, filtrage morphologique, suivi centroide et enregistrement des infractions dans outputs/classic_events.csv.", "python src/run_classic.py\n# Resultat observe : ~27.9 FPS | 11 detections (bruit arbres + faux positifs)"),
-        ("Etape 5 — Execution du pipeline IA (YOLOv8n + ByteTrack)", "Chargement automatique de yolov8n.pt et installation de lap pour ByteTrack. Detection exclusive des vehicules (classes [2, 3, 5, 7]), suivi stable et export dans outputs/ai_events.csv.", "python src/run_ai.py\n# Sortie : [INFRACTION IA] t=5.43s ID=1 | t=23.53s ID=89 | 15.00 FPS"),
+        ("Etape 4 — Execution du pipeline classique (MOG2)", "Soustraction de fond, elimination des ombres, filtrage morphologique, suivi centroide et enregistrement des infractions dans outputs/classic_events.csv.", "python src/run_classic.py\n# Resultat observe : ~20.0 FPS | 11 detections (bruit arbres + faux positifs)"),
+        ("Etape 5 — Execution du pipeline IA (YOLOv8n + ByteTrack)", "Chargement automatique de yolov8n.pt et installation de lap pour ByteTrack. Detection exclusive des vehicules (classes [2, 3, 5, 7]), suivi stable et export dans outputs/ai_events.csv.", "python src/run_ai.py\n# Sortie : [INFRACTION IA] t=5.43s ID=1 | t=23.53s ID=89 | 6.57 FPS"),
         ("Etape 6 — Comparaison quantitative (compare_results.py)", "Calcul des TP, FP, FN, Precision, Recall et F1-Score par rapport au Ground Truth ([5.43, 23.53] s, tolerance +/- 1.5 s) et generation de outputs/comparison_report.txt.", "python src/compare_results.py"),
     ]
     for title, desc, cmd in steps:
@@ -229,7 +229,7 @@ def build_pdf():
     story.append(Paragraph("4. Resultats comparatifs obtenus", h1_style))
     table_data = [
         ["Metrique", "MOG2 (Classique)", "YOLOv8n + ByteTrack (IA)", "Analyse"],
-        ["FPS moyen (CPU)", "27.90", "15.00", "MOG2 +86% plus rapide"],
+        ["FPS moyen (CPU)", "20.00", "6.57", "MOG2 x3.04"],
         ["Detections totales", "11", "2", "IA tres selective"],
         ["True Positives (TP)", "2", "2", "Egalite"],
         ["False Positives (FP)", "9", "0", "IA sans fausse alerte"],
@@ -264,13 +264,13 @@ def build_pdf():
     story.append(Paragraph("5. Conclusion pour la soutenance et limites", h1_style))
     story.append(Paragraph(
         "• <b>MOG2 (Classique)</b> convient aux environnements tres contraints en calcul CPU grace a sa "
-        "vitesse (27.90 FPS), mais reste trop fragile face au bruit visuel exterieur (Precision = 18.18%).",
+        "vitesse (20.00 FPS), mais reste trop fragile face au bruit visuel exterieur (Precision = 18.18% sur deux passages revus apres consultation des alertes).",
         bullet_style,
     ))
     story.append(Paragraph(
         "• <b>YOLOv8n + ByteTrack (IA)</b> offre une fiabilite nettement superieure (F1-Score = 100.00% "
         "sur ce test) en eliminant les detections parasites, au prix d'un cout de calcul plus eleve sur CPU "
-        "(15.00 FPS, facilement accelere en temps reel sur GPU).",
+        "(6.57 FPS, GPU non teste).",
         bullet_style,
     ))
     story.append(Paragraph(

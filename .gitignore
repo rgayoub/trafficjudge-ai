@@ -4,3 +4,11 @@ __pycache__/
 .vscode/
 .env
 data/raw/*.mp4
+.venv/
+.streamlit/secrets.toml
+
+TrafficJudge_Studio.py
+TrafficJudge_V4.py
+TrafficJudge_V5.py
+TrafficJudge_V6.py
+outputs/annotations_var_preview.json

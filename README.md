@@ -1,78 +1,56 @@
-# TrafficJudge AI
+# TrafficJudge AI — La VAR de la circulation routière
 
-Projet académique de vision par ordinateur comparant une approche **classique (`MOG2`)** et une approche **IA (`YOLOv8n + ByteTrack`)** pour la détection automatique de franchissement de feu rouge sur vidéo fixe.
+L’application compare le suivi par centroïde après soustraction de fond MOG2
+et le suivi ByteTrack des véhicules détectés par YOLOv8n. Le feu est analysé
+en HSV avec un vote temporel. Le point milieu du bas de la boîte sert à
+détecter le franchissement de la ligne définie dans data/config_rois.json.
 
-## Objectif
+## Lancer la démonstration sous Windows
 
-Comparer les deux pipelines dans des conditions équitables en partageant exactement les mêmes composants de base :
-- `data/config_rois.json` : coordonnées de la ligne d'arrêt (`stop_line`) et de la zone du feu tricolore (`traffic_light_roi`).
-- `src/traffic_light.py` : détection de l'état du feu (`RED`, `YELLOW`, `GREEN`) via l'espace HSV, découpage en 3 tiers et vote majoritaire temporel.
-- `src/judge_engine.py` : logique géométrique de franchissement (`signed_side`) appliquée au point de contact au sol `(cx, y2)`.
+Télécharger [rlr_occasions.mp4](https://zenodo.org/records/14041920)
+et placer la vidéo dans data/raw/. Depuis la racine du dépôt, avec Python 3.13,
 
-## Structure du projet
+    python -m venv .venv
+    .venv/Scripts/python.exe -m pip install -r requirements.txt
+    .venv/Scripts/python.exe -m streamlit run app.py
 
-```text
-trafficjudge-ai/
-├── data/
-│   ├── raw/rlr_occasions.mp4        # Vidéo source (non versionnée)
-│   └── config_rois.json             # ROIs du feu et de la ligne d'arrêt
-├── src/
-│   ├── preprocessing.py             # Prétraitement vidéo
-│   ├── traffic_light.py             # Détecteur de feu tricolore (HSV + vote temporel)
-│   ├── judge_engine.py              # Moteur de décision de franchissement
-│   ├── run_classic.py               # Pipeline classique : MOG2 + suivi centroïde
-│   ├── run_ai.py                    # Pipeline IA : YOLOv8n + ByteTrack
-│   ├── compare_results.py           # Calcul de Precision, Recall et F1-Score
-│   ├── export_report.py             # Export du rapport comparatif PDF
-│   └── generate_full_guide_pdf.py   # Génération du guide technique complet PDF
-└── outputs/
-    ├── classic_events.csv           # Infractions détectées par MOG2
-    ├── ai_events.csv                # Infractions détectées par YOLOv8n + ByteTrack
-    ├── comparison_report.txt        # Résumé chiffré
-    ├── rapport_comparatif.pdf       # Rapport comparatif illustré
-    └── guide_complet_trafficjudge_ai.pdf
-```
+Annotation permet de revoir la source image par image. Comparaison et Replay VAR
+utilisent les vidéos H.264 et outputs/duo.mp4. Vision Lab montre le masque
+rouge et les contours. Évaluation compare les CSV aux annotations locales
+ou importées et exporte les scores.
 
-## Installation
+## Résultats de la série initiale
 
-```bash
-pip install opencv-python numpy ultralytics matplotlib reportlab
-```
+Évaluation exploratoire sur 751 images de 4 à 29 s à 30 images/s.
+Les annotations locales (images 163 et 706, soit 5,433 et 23,533 s) ont été
+revues après consultation des alertes. La comparaison temporelle un à un
+avec une tolérance de ±1,5 s ne garantit pas l’identité du véhicule.
+Une validation indépendante sur plusieurs scènes reste nécessaire.
 
-## Exécution
+| Méthode | Temps CPU | FPS | Alertes | TP | FP | FN | Précision | Rappel | F1 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| MOG2 | 37,55 s | 20,00 | 11 | 2 | 9 | 0 | 18,18 % | 100 % | 30,77 % |
+| YOLOv8n + ByteTrack | 114,30 s | 6,57 | 2 | 2 | 0 | 0 | 100 % | 100 % | 100 % |
 
-```bash
-# 1. Pipeline classique (MOG2)
-python src/run_classic.py
+MOG2 traite environ 3,04 fois plus d’images par seconde sur cet essai.
+Les deux méthodes retrouvent les deux passages. MOG2 produit neuf alertes supplémentaires.
 
-# 2. Pipeline IA (YOLOv8n + ByteTrack)
-python src/run_ai.py
+## Reproduire les traitements
 
-# 3. Comparaison quantitative
-python src/compare_results.py
+Avec l’environnement activé, lancer les commandes séparément.
+Les traitements remplacent les sorties correspondantes.
 
-# 4. Génération des rapports PDF
-python src/export_report.py
-python src/generate_full_guide_pdf.py
-```
+    python src/run_classic.py
+    python src/run_ai.py
+    python src/export_demo_video.py
 
-## Résultats obtenus (sur 751 frames, CPU)
+Les démonstrations couvrent 4 à 34 s. Conserver les versions H.264 et le duo
+fournis ou les réencoder après modification des vidéos.
 
-| Métrique | MOG2 (classique) | YOLOv8n + ByteTrack (IA) |
-| --- | :---: | :---: |
-| FPS moyen | 27.90 | 15.00 |
-| Détections totales | 11 | 2 |
-| True Positives (TP) | 2 | 2 |
-| False Positives (FP) | 9 | 0 |
-| False Negatives (FN) | 0 | 0 |
-| Precision | 18.18% | 100.00% |
-| Recall | 100.00% | 100.00% |
-| F1-Score | 30.77% | 100.00% |
+    python src/compare_results.py
+    python src/export_report.py
+    python src/generate_full_guide_pdf.py
 
-*Ground Truth de référence utilisé sur cet extrait : `[5.43, 23.53]` s (tolérance `+/- 1.5 s`).*
-
-## Conclusion & limites
-
-- **MOG2** est rapide sur CPU, mais sensible au bruit visuel (mouvement des arbres, ombres, variations lumineuses), ce qui génère des faux positifs.
-- **YOLOv8n + ByteTrack** filtre uniquement les véhicules réels (`car`, `motorcycle`, `bus`, `truck`) et stabilise le suivi via des `ID` persistants, au prix d'un calcul plus lourd sur CPU.
-- **Améliorations possibles :** ajout d'un filtre de direction (entrants vs sortants) et annotation manuelle frame par frame sur plusieurs vidéos.
+Le guide, les temps CPU et le résumé texte décrivent la série initiale.
+Après modification des annotations ou des CSV, recalculer les scores dans
+Évaluation avant de mettre à jour les conclusions.
